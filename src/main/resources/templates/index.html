@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sample Distribution System</title>
+    
+    <!-- Bootstrap CSS - Replit themed -->
+    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+    
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand" th:href="@{/}">
+                <i class="bi bi-diagram-3"></i>
+                Sample Distribution System
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" th:href="@{/reset}" onclick="return confirm('Are you sure you want to reset the experiment?')">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    Reset
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Flash messages -->
+        <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle"></i>
+            <span th:text="${successMessage}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        
+        <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle"></i>
+            <span th:text="${errorMessage}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        
+        <div th:if="${warningMessage}" class="alert alert-warning alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle"></i>
+            <span th:text="${warningMessage}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        
+        <div th:if="${infoMessage}" class="alert alert-info alert-dismissible fade show" role="alert">
+            <i class="bi bi-info-circle"></i>
+            <span th:text="${infoMessage}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+
+        <!-- Page Header -->
+        <div class="row">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h1 class="h2">
+                        <i class="bi bi-diagram-3"></i>
+                        Systematic Sample Distribution
+                    </h1>
+                    <div th:if="${groups != null and groups.size() > 0 and stage > 0}" class="badge bg-secondary fs-6">
+                        Stage <span th:text="${stage}"></span> of 4
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Initial Setup Form (shown when no groups or stage 0) -->
+        <div th:if="${groups == null or groups.empty or stage == 0}" class="row">
+            <div class="col-lg-8 col-xl-6 mx-auto">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title mb-0">
+                            <i class="bi bi-play-circle"></i>
+                            Initialize Experiment
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        <form method="POST" th:action="@{/initialize}" id="initForm">
+                            <div class="mb-3">
+                                <label for="total_samples" class="form-label">Total Number of Samples</label>
+                                <input type="number" class="form-control" id="total_samples" name="total_samples" 
+                                       min="1" max="1000" required>
+                                <div class="form-text">Enter the total number of samples to distribute</div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="num_groups" class="form-label">Number of Initial Groups</label>
+                                <input type="number" class="form-control" id="num_groups" name="num_groups" 
+                                       min="1" max="20" required>
+                                <div class="form-text">Enter the number of groups to create</div>
+                            </div>
+                            
+                            <div id="group_names_container" class="mb-3" style="display: none;">
+                                <label class="form-label">Group Names</label>
+                                <div id="group_names"></div>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-play"></i>
+                                Initialize Experiment
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current Groups Display (shown when groups exist) -->
+        <div th:if="${groups != null and groups.size() > 0}" class="row">
+            <div class="col-12">
+                <div class="card mb-4">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h3 class="card-title mb-0">
+                            <i class="bi bi-list-ul"></i>
+                            Current Distribution - Stage <span th:text="${stage}"></span>
+                        </h3>
+                        <div>
+                            <span class="badge bg-info me-2" th:text="${totalSamples} + ' samples'"></span>
+                            <span class="badge bg-info" th:text="${groups.size()} + ' groups'"></span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row" th:if="${groups != null and groups.size() > 0}">
+                            <div class="col-lg-6 col-xl-4 mb-3" th:each="group : ${groups}">
+                                <div class="card bg-dark border">
+                                    <div class="card-body">
+                                        <h5 class="card-title text-primary" th:text="${group.name}"></h5>
+                                        <p class="card-text">
+                                            <span class="badge bg-secondary me-2" th:text="${group.size} + ' samples'"></span>
+                                            <br>
+                                            <small class="text-muted">
+                                                <span th:each="sample, iterStat : ${group.samples}">
+                                                    <span th:text="${sample}"></span><span th:if="${!iterStat.last}">, </span>
+                                                </span>
+                                            </small>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 d-flex gap-3 flex-wrap" th:if="${groups != null and groups.size() > 0}">
+                            <a th:href="@{/export}" class="btn btn-outline-secondary">
+                                <i class="bi bi-download"></i>
+                                Export Distribution
+                            </a>
+                        </div>
+                        
+                        <div th:if="${groups == null or groups.empty}" class="text-center py-4">
+                            <i class="bi bi-inbox display-1 text-muted"></i>
+                            <p class="text-muted mt-3">No groups available</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Redistribution Form (shown when stage < 4) -->
+        <div th:if="${groups != null and groups.size() > 0 and stage < 4}" class="row">
+            <div class="col-lg-8 col-xl-6 mx-auto">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title mb-0">
+                            <i class="bi bi-shuffle"></i>
+                            Redistribute to Stage <span th:text="${stage + 1}"></span>
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted mb-3">
+                            Each current group will be split into two subgroups based on the variables you specify below.
+                        </p>
+                        
+                        <form method="POST" th:action="@{/redistribute}">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="var1_name" class="form-label">Variable 1 Name</label>
+                                    <input type="text" class="form-control" id="var1_name" name="var1_name" 
+                                           placeholder="e.g., Treatment A">
+                                    <div class="form-text">Name for the first condition</div>
+                                </div>
+                                
+                                <div class="col-md-6 mb-3">
+                                    <label for="var2_name" class="form-label">Variable 2 Name</label>
+                                    <input type="text" class="form-control" id="var2_name" name="var2_name" 
+                                           placeholder="e.g., Treatment B">
+                                    <div class="form-text">Name for the second condition</div>
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-shuffle"></i>
+                                    Redistribute Groups
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="showFinalDistribution()">
+                                    <i class="bi bi-check-circle"></i>
+                                    Finalize Current Distribution
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Maximum stages reached message -->
+        <div th:if="${groups != null and groups.size() > 0 and stage >= 4}" class="row">
+            <div class="col-12">
+                <div class="alert alert-info text-center">
+                    <i class="bi bi-info-circle"></i>
+                    Maximum of 4 stages reached. This is your final distribution.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Final Distribution Modal -->
+    <div class="modal fade" id="finalDistributionModal" tabindex="-1" aria-labelledby="finalDistributionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="finalDistributionModalLabel">
+                        <i class="bi bi-check-circle"></i>
+                        Final Sample Distribution
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" th:if="${groups != null and groups.size() > 0}">
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle"></i>
+                        Experiment completed at Stage <span th:text="${stage}"></span>
+                    </div>
+                    <p>Here is your final sample distribution:</p>
+                    <div class="row">
+                        <div class="col-md-6 mb-3" th:each="group : ${groups}">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h6 class="card-title" th:text="${group.name}"></h6>
+                                    <p class="card-text">
+                                        <span class="badge bg-primary me-2" th:text="${group.size} + ' samples'"></span>
+                                        <br>
+                                        <small>
+                                            <span th:each="sample, iterStat : ${group.samples}">
+                                                <span th:text="${sample}"></span><span th:if="${!iterStat.last}">, </span>
+                                            </span>
+                                        </small>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a th:href="@{/export}" class="btn btn-primary">
+                        <i class="bi bi-download"></i>
+                        Download Distribution
+                    </a>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JavaScript -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const numGroupsInput = document.getElementById('num_groups');
+        const groupNamesContainer = document.getElementById('group_names_container');
+        const groupNamesDiv = document.getElementById('group_names');
+        
+        if (numGroupsInput) {
+            numGroupsInput.addEventListener('input', function() {
+                const numGroups = parseInt(this.value) || 0;
+                
+                if (numGroups > 0 && numGroups <= 20) {
+                    groupNamesContainer.style.display = 'block';
+                    groupNamesDiv.innerHTML = '';
+                    
+                    for (let i = 0; i < numGroups; i++) {
+                        const div = document.createElement('div');
+                        div.className = 'mb-2';
+                        div.innerHTML = `
+                            <input type="text" class="form-control" name="group_name_${i}" 
+                                   placeholder="Group ${i + 1}" value="Group ${i + 1}">
+                        `;
+                        groupNamesDiv.appendChild(div);
+                    }
+                } else {
+                    groupNamesContainer.style.display = 'none';
+                }
+            });
+            
+            // Trigger on page load if value exists
+            if (numGroupsInput.value) {
+                numGroupsInput.dispatchEvent(new Event('input'));
+            }
+        }
+        
+        // Form validation
+        const initForm = document.getElementById('initForm');
+        if (initForm) {
+            initForm.addEventListener('submit', function(e) {
+                const totalSamples = parseInt(document.getElementById('total_samples').value) || 0;
+                const numGroups = parseInt(document.getElementById('num_groups').value) || 0;
+                
+                if (totalSamples <= 0) {
+                    e.preventDefault();
+                    alert('Total samples must be greater than 0');
+                    return;
+                }
+                
+                if (numGroups <= 0 || numGroups > totalSamples) {
+                    e.preventDefault();
+                    alert('Number of groups must be between 1 and total samples');
+                    return;
+                }
+            });
+        }
+    });
+
+    function showFinalDistribution() {
+        const modal = new bootstrap.Modal(document.getElementById('finalDistributionModal'));
+        modal.show();
+    }
+    </script>
+</body>
+</html>
